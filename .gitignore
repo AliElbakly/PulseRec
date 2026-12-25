@@ -1,0 +1,36 @@
+# Recordings & Media (never commit user recordings)
+Recordings/
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.avi
+*.wav
+*.mp3
+*.m4a
+*.opus
+*.ogg
+.rec_tmp_*/
+.enh_tmp_*/
+
+# Local user settings & secrets
+app/settings.json
+.env
+.env.*
+*.log
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Compiled binaries & third-party weights (rebuilt via build.ps1)
+PulseRec.exe
+app/native/*.exe
+app/native/*.dll
+app/native/*.res
+app/native/*.o
+app/native/*.a
+app/native/rnnoise/

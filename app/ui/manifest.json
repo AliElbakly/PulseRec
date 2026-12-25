@@ -1,0 +1,22 @@
+{
+  "name": "PulseRec",
+  "short_name": "PulseRec",
+  "description": "100% Offline Screen & Audio Recorder",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c0f13",
+  "theme_color": "#0c0f13",
+  "icons": [
+    {
+      "src": "/ui/icon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ui/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
