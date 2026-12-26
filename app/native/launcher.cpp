@@ -2,6 +2,9 @@
 #include <windows.h>
 #include <string>
 
+static constexpr UINT WM_BRING_FRONT = WM_USER + 21;
+static constexpr wchar_t MUTEX_NAME[] = L"Local\\PulseRec_SingleInstance_v1";
+
 static std::wstring get_exe_dir() {
     wchar_t buf[MAX_PATH];
     DWORD len = GetModuleFileNameW(nullptr, buf, MAX_PATH);
@@ -38,11 +41,21 @@ static bool launch_cmd(const std::wstring& cmd_line, const std::wstring& work_di
 }
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    // Single-instance check: if PulseRec is already running, focus it and exit
+    HANDLE existing = OpenMutexW(SYNCHRONIZE, FALSE, MUTEX_NAME);
+    if (existing != nullptr) {
+        CloseHandle(existing);
+        HWND tray_hwnd = FindWindowW(L"PulseRecTrayClass", L"PulseRecTray");
+        if (tray_hwnd != nullptr) {
+            PostMessageW(tray_hwnd, WM_BRING_FRONT, 0, 0);
+        }
+        return 0;
+    }
+
     std::wstring root = get_exe_dir();
     std::wstring app_dir = root + L"\\app";
     std::wstring main_py = app_dir + L"\\main.py";
 
-    // Prefer pythonw.exe (silent Windows GUI Python, zero CLI console window)
     if (launch_cmd(L"pythonw.exe \"" + main_py + L"\"", app_dir)) {
         return 0;
     }

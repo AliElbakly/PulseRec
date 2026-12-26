@@ -15,6 +15,7 @@ from typing import Optional
 
 from aiohttp import web
 
+from area_picker import pick_screen_area
 from devices import list_audio_devices, list_monitors, list_windows
 from recorder import MEDIA_EXTENSIONS, RecorderManager
 from tray import SystemTrayThread
@@ -125,7 +126,79 @@ def _find_free_port(preferred: int = 18765) -> int:
             return int(s.getsockname()[1])
 
 
-def _launch_app_window(url: str) -> None:
+def _lock_window_frame(title_prefix: str, timeout_sec: float = 6.0) -> None:
+    """Strip resize border and maximize box from the main app window so its scale stays locked."""
+    import time
+
+    user32 = ctypes.windll.user32
+    GWL_STYLE = -16
+    WS_MAXIMIZEBOX = 0x00010000
+    WS_THICKFRAME = 0x00040000
+    SWP_NOSIZE = 0x0001
+    SWP_NOMOVE = 0x0002
+    SWP_NOZORDER = 0x0004
+    SWP_FRAMECHANGED = 0x0020
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [WNDENUMPROC, ctypes.wintypes.LPARAM]
+    user32.EnumWindows.restype = ctypes.wintypes.BOOL
+    user32.IsWindowVisible.argtypes = [ctypes.wintypes.HWND]
+    user32.IsWindowVisible.restype = ctypes.wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [ctypes.wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [ctypes.wintypes.HWND, ctypes.wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetWindowLongW.argtypes = [ctypes.wintypes.HWND, ctypes.c_int]
+    user32.GetWindowLongW.restype = ctypes.c_long
+    user32.SetWindowLongW.argtypes = [ctypes.wintypes.HWND, ctypes.c_int, ctypes.c_long]
+    user32.SetWindowLongW.restype = ctypes.c_long
+    user32.SetWindowPos.argtypes = [
+        ctypes.wintypes.HWND, ctypes.wintypes.HWND,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.wintypes.UINT,
+    ]
+    user32.SetWindowPos.restype = ctypes.wintypes.BOOL
+
+    deadline = time.monotonic() + timeout_sec
+    found_hwnd = None
+
+    while time.monotonic() < deadline and not found_hwnd:
+        matches = []
+
+        @WNDENUMPROC
+        def _cb(hwnd, _lparam):
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length > 0:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buf, length + 1)
+                if buf.value.startswith(title_prefix):
+                    matches.append(hwnd)
+                    return False
+            return True
+
+        user32.EnumWindows(_cb, 0)
+        if matches:
+            found_hwnd = matches[0]
+            break
+        time.sleep(0.15)
+
+    if not found_hwnd:
+        return
+
+    # Give app.js a moment to finish window.resizeTo(1040, 585) before locking the frame
+    time.sleep(0.45)
+    style = user32.GetWindowLongW(found_hwnd, GWL_STYLE)
+    locked_style = style & ~(WS_THICKFRAME | WS_MAXIMIZEBOX)
+    if locked_style != style:
+        user32.SetWindowLongW(found_hwnd, GWL_STYLE, locked_style)
+        user32.SetWindowPos(
+            found_hwnd, None, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+        )
+
+
+def _launch_app_window(url: str, width: int = 1040, height: int = 585, lock_size: bool = False) -> None:
     edge_paths = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -140,10 +213,16 @@ def _launch_app_window(url: str) -> None:
         if browser and os.path.isfile(browser):
             try:
                 subprocess.Popen(
-                    [browser, f"--app={url}", "--window-size=1180,800"],
+                    [browser, f"--app={url}", f"--window-size={width},{height}"],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
+                if lock_size:
+                    threading.Thread(
+                        target=_lock_window_frame,
+                        args=("PulseRec — Screen & Audio Recorder",),
+                        daemon=True,
+                    ).start()
                 return
             except Exception:
                 pass
@@ -188,6 +267,27 @@ def create_app(
         meta = f'<meta name="pulserec-token" content="{token}" />'
         html = html.replace("</head>", f"  {meta}\n</head>", 1)
         return web.Response(text=html, content_type="text/html")
+
+    async def compact_bar(request: web.Request) -> web.Response:
+        html = (UI_DIR / "bar.html").read_text(encoding="utf-8")
+        meta = f'<meta name="pulserec-token" content="{token}" />'
+        html = html.replace("</head>", f"  {meta}\n</head>", 1)
+        return web.Response(text=html, content_type="text/html")
+
+    async def pick_area_ep(request: web.Request) -> web.Response:
+        rect = await asyncio.to_thread(pick_screen_area)
+        if rect:
+            updated = await asyncio.to_thread(
+                manager.update_settings,
+                {"captureMode": "area", "areaRect": rect, "recordScreen": True},
+            )
+            return web.json_response({"picked": True, "areaRect": rect, "settings": updated})
+        return web.json_response({"picked": False, "settings": manager.settings})
+
+    async def open_bar_window_ep(request: web.Request) -> web.Response:
+        bar_url = f"http://{request.host}/bar"
+        await asyncio.to_thread(_launch_app_window, bar_url, 730, 225)
+        return web.json_response({"ok": True, "url": bar_url})
 
     async def bootstrap(request: web.Request) -> web.Response:
         monitors = await asyncio.to_thread(list_monitors)
@@ -258,10 +358,10 @@ def create_app(
         return web.json_response({"changed": False, "settings": manager.settings})
 
     async def open_folder(request: web.Request) -> web.Response:
-        folder = Path(manager.settings["saveDir"])
+        folder = Path(manager.settings["saveDir"]).resolve()
         folder.mkdir(parents=True, exist_ok=True)
         try:
-            os.startfile(str(folder))
+            subprocess.Popen(["explorer.exe", str(folder)])
             return web.json_response({"ok": True, "path": str(folder)})
         except Exception as exc:
             return web.json_response({"error": str(exc)}, status=500)
@@ -402,6 +502,9 @@ def create_app(
     app.on_shutdown.append(on_shutdown)
 
     app.router.add_get("/", index)
+    app.router.add_get("/bar", compact_bar)
+    app.router.add_post("/api/area/pick", pick_area_ep)
+    app.router.add_post("/api/bar/open", open_bar_window_ep)
     app.router.add_get("/api/bootstrap", bootstrap)
     app.router.add_get("/api/devices", get_devices)
     app.router.add_get("/api/status", get_status)
@@ -428,6 +531,34 @@ def create_app(
     return app
 
 
+SINGLE_INSTANCE_MUTEX = "Local\\PulseRec_SingleInstance_v1"
+ERROR_ALREADY_EXISTS = 183
+WM_BRING_FRONT = 0x0400 + 21
+
+
+def _acquire_single_instance_mutex():
+    """Return mutex handle if this is the sole PulseRec instance, else signal existing and return None."""
+    kernel32 = ctypes.windll.kernel32
+    user32 = ctypes.windll.user32
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.wintypes.BOOL, ctypes.wintypes.LPCWSTR]
+    kernel32.CreateMutexW.restype = ctypes.wintypes.HANDLE
+    user32.FindWindowW.argtypes = [ctypes.wintypes.LPCWSTR, ctypes.wintypes.LPCWSTR]
+    user32.FindWindowW.restype = ctypes.wintypes.HWND
+    user32.PostMessageW.argtypes = [
+        ctypes.wintypes.HWND, ctypes.wintypes.UINT, ctypes.wintypes.WPARAM, ctypes.wintypes.LPARAM
+    ]
+
+    h_mutex = kernel32.CreateMutexW(None, True, SINGLE_INSTANCE_MUTEX)
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        if h_mutex:
+            kernel32.CloseHandle(h_mutex)
+        hwnd = user32.FindWindowW("PulseRecTrayClass", "PulseRecTray")
+        if hwnd:
+            user32.PostMessageW(hwnd, WM_BRING_FRONT, 0, 0)
+        return None
+    return h_mutex
+
+
 def _cleanup_stale_live_procs() -> None:
     try:
         subprocess.run(
@@ -445,6 +576,13 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument("--no-window", action="store_true")
     args = parser.parse_args()
+
+    instance_mutex = None
+    if not args.no_window:
+        instance_mutex = _acquire_single_instance_mutex()
+        if instance_mutex is None:
+            print("PulseRec is already running. Focusing existing window.", flush=True)
+            return
 
     _cleanup_stale_live_procs()
     port = _find_free_port(args.port)
@@ -472,16 +610,17 @@ def main() -> None:
                 pass
 
         def _tray_folder():
-            folder = Path(manager.settings["saveDir"])
+            folder = Path(manager.settings["saveDir"]).resolve()
             folder.mkdir(parents=True, exist_ok=True)
             try:
-                os.startfile(str(folder))
+                subprocess.Popen(["explorer.exe", str(folder)])
             except Exception:
                 pass
 
         tray = SystemTrayThread(
             icon_path=ICON_PATH,
-            on_open_ui=lambda: _launch_app_window(url),
+            on_open_ui=lambda: _launch_app_window(url, 1040, 585, True),
+            on_open_bar=lambda: _launch_app_window(f"{url}/bar", 730, 225),
             on_toggle_record=_tray_toggle,
             on_open_folder=_tray_folder,
             on_quit=_clean_quit,
@@ -494,7 +633,7 @@ def main() -> None:
     if not args.no_window:
         async def _open_browser(_app):
             loop = asyncio.get_running_loop()
-            loop.call_later(0.45, _launch_app_window, url)
+            loop.call_later(0.45, _launch_app_window, url, 1040, 585, True)
 
         app.on_startup.append(_open_browser)
 

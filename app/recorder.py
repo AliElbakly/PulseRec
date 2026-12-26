@@ -12,6 +12,7 @@ from encoders import encoder_args, find_ffmpeg, probe_available_encoders
 from enhancer import enhance_media_file, video_enhance_filter
 from live_clarity import LiveClarityController
 from muxer import mux_recording_outputs
+from overlay import RecordingOverlay
 
 BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
@@ -29,6 +30,8 @@ class RecorderManager:
 
         self.available_encoders: List[Dict[str, Any]] = probe_available_encoders()
         self.live_clarity = LiveClarityController()
+        self.overlay = RecordingOverlay()
+        self._auto_stop_timer: Optional[threading.Timer] = None
 
         self.state: str = "idle"  # idle | recording | paused | finalizing
         self.error: Optional[str] = None
@@ -59,8 +62,9 @@ class RecorderManager:
         return {
             "saveDir": str(DEFAULT_SAVE_DIR),
             "recordScreen": True,
-            "captureMode": "display",  # display | window
+            "captureMode": "display",  # display | window | area
             "windowTitle": "",
+            "areaRect": {"x": 100, "y": 100, "width": 1280, "height": 720},
             "recordSystemAudio": True,
             "recordMic": False,
             "monitorId": 0,
@@ -70,12 +74,18 @@ class RecorderManager:
             "micGain": 100,
             "encoder": "auto",
             "fps": 30,
+            "resolution": "native",  # native | 1080 | 720 | 540
             "videoFormat": "mp4",
             "audioFormat": "m4a",
             "audioBitrate": "96k",
             "realtimeEnhance": False,
             "enhanceStrength": "medium",
             "drawMouse": True,
+            "highlightClick": False,
+            "highlightCursor": False,
+            "showKeys": False,
+            "countdownSec": 3,
+            "autoStopSec": 0,
             "quality": "balanced",
             "theme": "dark",
         }
@@ -123,6 +133,22 @@ class RecorderManager:
                     self.settings[k] = str(p)
                 elif k in ("systemGain", "micGain"):
                     self.settings[k] = max(0, min(200, int(v)))
+                elif k == "resolution":
+                    if str(v) in ("native", "1080", "720", "540"):
+                        self.settings[k] = str(v)
+                elif k == "countdownSec":
+                    self.settings[k] = max(0, min(30, int(v)))
+                elif k == "autoStopSec":
+                    self.settings[k] = max(0, min(86400, int(v)))
+                elif k == "areaRect" and isinstance(v, dict):
+                    w = max(64, int(v.get("width", 1280)))
+                    h = max(64, int(v.get("height", 720)))
+                    self.settings[k] = {
+                        "x": int(v.get("x", 0)),
+                        "y": int(v.get("y", 0)),
+                        "width": w - (w % 2),
+                        "height": h - (h % 2),
+                    }
                 else:
                     if k in ("recordSystemAudio", "recordMic", "systemDeviceId", "micDeviceId"):
                         if self.settings.get(k) != v:
@@ -266,10 +292,22 @@ class RecorderManager:
             elif self.state in ("paused", "finalizing"):
                 elapsed = max(0.0, self._pause_started - self._start_time - self._paused_accum)
 
+            auto_stop_sec = int(self._session_cfg.get("autoStopSec", 0)) if self.state != "idle" else int(self.settings.get("autoStopSec", 0))
+            auto_rem = max(0.0, auto_stop_sec - elapsed) if (auto_stop_sec > 0 and self.state in ("recording", "paused")) else 0.0
+
+            free_bytes = 0
+            try:
+                sd = Path(self.settings["saveDir"])
+                free_bytes = shutil.disk_usage(str(sd if sd.exists() else sd.parent)).free
+            except Exception:
+                pass
+
             return {
                 "state": self.state,
                 "elapsed": round(elapsed, 2),
+                "autoStopRemaining": round(auto_rem, 1),
                 "bytes": self._current_temp_bytes() if self.state != "idle" else 0,
+                "diskFreeBytes": free_bytes,
                 "meters": self.meters,
                 "error": self.error,
                 "lastRecording": self.last_recording,
@@ -309,8 +347,19 @@ class RecorderManager:
         vf_parts: List[str] = []
         if capture_mode == "window" and win_title:
             ff_cmd += ["-i", f"title={win_title}"]
-            # Ensure even dimensions for H.264/HEVC when capturing arbitrary window sizes
             vf_parts.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+        elif capture_mode == "area":
+            rect = cfg.get("areaRect") or {}
+            w = max(64, int(rect.get("width", 1280)))
+            h = max(64, int(rect.get("height", 720)))
+            w -= w % 2
+            h -= h % 2
+            ff_cmd += [
+                "-offset_x", str(int(rect.get("x", 0))),
+                "-offset_y", str(int(rect.get("y", 0))),
+                "-video_size", f"{w}x{h}",
+                "-i", "desktop",
+            ]
         else:
             monitors = list_monitors()
             mon_id = int(cfg.get("monitorId", 0))
@@ -323,6 +372,10 @@ class RecorderManager:
                 "-video_size", f"{w}x{h}",
                 "-i", "desktop",
             ]
+
+        res_opt = str(cfg.get("resolution", "native"))
+        if res_opt in ("1080", "720", "540"):
+            vf_parts.append(f"scale=-2:{res_opt}")
 
         if cfg.get("realtimeEnhance"):
             vf_parts.append(video_enhance_filter(str(cfg.get("enhanceStrength", "medium"))))
@@ -398,6 +451,20 @@ class RecorderManager:
                 self._paused_accum = 0.0
                 self._pause_started = 0.0
                 self.state = "recording"
+
+                if rec_screen:
+                    self.overlay.start(
+                        bool(cfg.get("highlightCursor")),
+                        bool(cfg.get("highlightClick")),
+                        bool(cfg.get("showKeys")),
+                    )
+
+                auto_sec = int(cfg.get("autoStopSec", 0))
+                self._cancel_auto_stop()
+                if auto_sec > 0:
+                    self._auto_stop_timer = threading.Timer(auto_sec, self._auto_stop_fire)
+                    self._auto_stop_timer.daemon = True
+                    self._auto_stop_timer.start()
             except Exception as exc:
                 self._cleanup_failed_start()
                 self.error = str(exc)
@@ -443,7 +510,24 @@ class RecorderManager:
             return self.resume_recording()
         raise RuntimeError("No active recording to pause or resume.")
 
+    def _cancel_auto_stop(self) -> None:
+        if self._auto_stop_timer is not None:
+            try:
+                self._auto_stop_timer.cancel()
+            except Exception:
+                pass
+            self._auto_stop_timer = None
+
+    def _auto_stop_fire(self) -> None:
+        try:
+            if self.state in ("recording", "paused"):
+                self.stop_recording()
+        except Exception:
+            pass
+
     def _cleanup_failed_start(self) -> None:
+        self._cancel_auto_stop()
+        self.overlay.stop()
         self._stop_proc(self._ffmpeg_proc, "q\n")
         self._stop_proc(self._sys_proc, "STOP\n")
         self._stop_proc(self._mic_proc, "STOP\n")
@@ -461,6 +545,8 @@ class RecorderManager:
             if self.state == "recording":
                 self._pause_started = time.monotonic()
             self.state = "finalizing"
+            self._cancel_auto_stop()
+            self.overlay.stop()
 
             ff_proc = self._ffmpeg_proc
             sys_proc = self._sys_proc
@@ -568,6 +654,8 @@ class RecorderManager:
         return self.live_clarity.disconnect()
 
     def shutdown(self) -> None:
+        self._cancel_auto_stop()
+        self.overlay.stop()
         self.live_clarity.disconnect()
         if self.state in ("recording", "paused"):
             try:

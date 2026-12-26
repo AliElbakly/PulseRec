@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseRec</title>
+  <link rel="stylesheet" href="/ui/bar.css" />
+</head>
+<body>
+  <div class="bar-shell">
+    <div class="bar-card">
+      <!-- Top Header Strip -->
+      <header class="bar-head">
+        <div class="head-left">
+          <span class="rec-dot-pulse"></span>
+          <svg class="pulse-wave" width="22" height="16" viewBox="0 0 24 16" fill="none" aria-hidden="true">
+            <path d="M1 8H5L7.5 2L11 14L14.5 4.5L17 8H23" stroke="#ff4b58" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="brand-rec">REC</span>
+          <span class="brand-name">PulseRec</span>
+          <span class="ready-badge" id="barReadyBadge">
+            <svg width="12" height="10" viewBox="0 0 16 12" fill="none" aria-hidden="true">
+              <path d="M1 6H4L6 1.5L9 10.5L11.5 4L13 6H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="barReadyText">Ready</span>
+          </span>
+        </div>
+
+        <div class="head-right">
+          <button class="pill-select" id="btnBarRes" type="button" title="Cycle output resolution (Native / 1080p / 720p / 540p)">1440p ∨</button>
+          <button class="pill-select" id="btnBarFps" type="button" title="Cycle frame rate (24 / 30 / 60 FPS)">30 FPS ∨</button>
+          <button class="head-icon-btn" id="btnOpenFullStudio" type="button" title="Open Full PulseRec Studio">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+          <button class="head-icon-btn close" id="btnCloseBar" type="button" title="Close Compact Bar (stays in system tray)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Middle Tall Tiles Row -->
+      <section class="bar-main">
+        <button class="mode-tile active" id="btnModeScreen" type="button">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2.5"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          <span>Screen</span>
+          <span class="tile-indicator"></span>
+        </button>
+
+        <button class="mode-tile" id="btnModeWindow" type="button">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="13" height="11" rx="2"></rect>
+            <line x1="3" y1="8" x2="16" y2="8"></line>
+            <rect x="8" y="9" width="13" height="11" rx="2" fill="#1c212b"></rect>
+            <line x1="8" y1="13" x2="21" y2="13"></line>
+          </svg>
+          <span>Window</span>
+          <span class="tile-indicator"></span>
+        </button>
+
+        <button class="mode-tile" id="btnModeArea" type="button">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"></path>
+            <line x1="9" y1="12" x2="15" y2="12"></line>
+            <line x1="12" y1="9" x2="12" y2="15"></line>
+          </svg>
+          <span>Area</span>
+          <span class="tile-indicator"></span>
+        </button>
+
+        <div class="v-divider"></div>
+
+        <!-- Mic Tile with live equalizer bars -->
+        <button class="audio-tile" id="btnBarMic" type="button" title="Toggle Microphone">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+          </svg>
+          <div class="eq-bars" id="micEqBars">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </button>
+
+        <!-- System Audio Tile with cyan dot -->
+        <button class="audio-tile" id="btnBarSysAudio" type="button" title="Toggle System Audio">
+          <span class="cyan-dot" id="sysCyanDot"></span>
+          <svg class="spk-svg" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
+            <path class="spk-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="spk-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+
+        <!-- Hero Coral RECORD Button -->
+        <button class="record-hero" id="btnBarRecord" type="button">
+          <div class="rec-hero-top">
+            <span class="rec-hero-icon" id="barRecIcon"></span>
+            <span id="barRecLabel">RECORD</span>
+          </div>
+          <span class="rec-hero-sub" id="barRecSub">Ctrl + Shift + R</span>
+        </button>
+
+        <!-- Tool Tiles: Timer & Sliders -->
+        <button class="tool-tile" id="btnPopTimer" type="button" title="Countdown &amp; Auto-Stop Timer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="13" r="8"></circle>
+            <polyline points="12 9 12 13 15 15"></polyline>
+            <line x1="9" y1="2" x2="15" y2="2"></line>
+          </svg>
+        </button>
+
+        <button class="tool-tile" id="btnPopCursor" type="button" title="Cursor, Clicks &amp; Keys Overlay">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+            <circle cx="9" cy="6" r="2" fill="#1c212b"></circle>
+            <circle cx="15" cy="12" r="2" fill="#1c212b"></circle>
+            <circle cx="11" cy="18" r="2" fill="#1c212b"></circle>
+          </svg>
+        </button>
+      </section>
+
+      <!-- Collapsible Popover Drawer (Hidden by default so bar stays ultra-compact) -->
+      <section class="pop-drawer hidden" id="popDrawer">
+        <div class="pop-card hidden" id="popCursorCard">
+          <div class="pop-row">
+            <span>Show Cursor</span>
+            <label class="lime-switch"><input type="checkbox" id="chkShowCursor" /><span class="lime-slider"></span></label>
+          </div>
+          <div class="pop-row">
+            <span>Highlight Click</span>
+            <label class="lime-switch"><input type="checkbox" id="chkHighlightClick" /><span class="lime-slider"></span></label>
+          </div>
+          <div class="pop-row">
+            <span>Highlight Cursor</span>
+            <label class="lime-switch"><input type="checkbox" id="chkHighlightCursor" /><span class="lime-slider"></span></label>
+          </div>
+          <div class="pop-row">
+            <span>Show keys</span>
+            <label class="lime-switch"><input type="checkbox" id="chkShowKeys" /><span class="lime-slider"></span></label>
+          </div>
+        </div>
+
+        <div class="pop-card hidden" id="popTimerCard">
+          <div class="pop-row">
+            <span>Countdown</span>
+            <div class="stepper">
+              <button class="step-btn" id="btnCdMinus" type="button">−</button>
+              <span class="step-val" id="valCountdown">3 s</span>
+              <button class="step-btn" id="btnCdPlus" type="button">+</button>
+            </div>
+          </div>
+          <div class="timer-sub">Auto-stop after this duration</div>
+          <div class="hms-grid">
+            <div class="hms-col"><input type="number" class="hms-input" id="timerH" min="0" max="23" value="00" /><span>HOUR</span></div>
+            <div class="hms-col"><input type="number" class="hms-input" id="timerM" min="0" max="59" value="00" /><span>MIN</span></div>
+            <div class="hms-col"><input type="number" class="hms-input" id="timerS" min="0" max="59" value="00" /><span>SEC</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Status Footer -->
+      <footer class="bar-foot">
+        <div class="foot-left">
+          <span class="foot-dot" id="footDot"></span>
+          <span class="foot-hint" id="footHint">Screen — Capture full display · Ready</span>
+        </div>
+        <div class="foot-right">
+          <button class="foot-pill" id="btnOpenFolderBar" type="button" title="Open recordings folder">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span id="footFolderName">Recordings</span>
+          </button>
+          <span class="foot-pill muted" id="footDiskFree">⚡ —</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/ui/bar.js"></script>
+</body>
+</html>

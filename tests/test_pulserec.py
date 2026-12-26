@@ -116,6 +116,49 @@ class PulseRecSmokeAndSecurityTests(AioHTTPTestCase):
         )
         self.assertEqual(r_del.status, 200)
 
+    async def test_compact_bar_route_and_timer_overlay_settings(self):
+        r = await self.client.get("/bar")
+        self.assertEqual(r.status, 200)
+        self.assertIn("default-src 'self'", r.headers.get("Content-Security-Policy", ""))
+        body = await r.text()
+        self.assertIn(f'content="{self.token}"', body)
+
+        orig = dict(self.manager.settings)
+        try:
+            r_set = await self.client.post(
+                "/api/settings",
+                json={
+                    "captureMode": "area",
+                    "areaRect": {"x": 100, "y": 100, "width": 801, "height": 601},
+                    "resolution": "720",
+                    "countdownSec": 5,
+                    "autoStopSec": 620,
+                    "highlightClick": True,
+                    "highlightCursor": True,
+                    "showKeys": True,
+                },
+                headers={"X-PulseRec-Token": self.token},
+            )
+            self.assertEqual(r_set.status, 200)
+            s = (await r_set.json())["settings"]
+            self.assertEqual(s["areaRect"]["width"], 800)  # clamped to even
+            self.assertEqual(s["areaRect"]["height"], 600)
+            self.assertEqual(s["resolution"], "720")
+            self.assertEqual(s["countdownSec"], 5)
+            self.assertEqual(s["autoStopSec"], 620)
+            self.assertTrue(s["highlightClick"])
+
+            # Verify 540p resolution also accepted
+            r_540 = await self.client.post(
+                "/api/settings",
+                json={"resolution": "540"},
+                headers={"X-PulseRec-Token": self.token},
+            )
+            self.assertEqual(r_540.status, 200)
+            self.assertEqual((await r_540.json())["settings"]["resolution"], "540")
+        finally:
+            self.manager.update_settings(orig)
+
 
 class HardwareDiscoveryTests(unittest.TestCase):
     def test_devices_and_encoders(self):

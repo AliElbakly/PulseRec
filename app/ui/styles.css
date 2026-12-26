@@ -59,11 +59,13 @@
   padding: 0;
 }
 
+html,
 body {
   font-family: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
   background: var(--bg);
   color: var(--text);
-  min-height: 100vh;
+  height: 100%;
+  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   transition: background 0.2s ease, color 0.2s ease;
 }
@@ -73,27 +75,31 @@ body {
 }
 
 .app-frame {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* Top Navigation Bar */
 .topbar {
-  height: 68px;
-  padding: 0 32px;
+  height: 54px;
+  padding: 0 18px;
   background: var(--topbar-bg);
   border-bottom: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  overflow: visible;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .offline-shield-wrap {
@@ -208,15 +214,16 @@ body {
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 15px;
-  border-radius: 9px;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -245,7 +252,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 14px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .clips-saved-text {
@@ -285,15 +293,16 @@ body {
 .btn-folder-top {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-radius: 10px;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
   border: 1px solid var(--border-strong);
   background: var(--control-bg);
   color: var(--text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -306,6 +315,9 @@ body {
 .tab-panel {
   display: none;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .tab-panel.active {
@@ -313,14 +325,15 @@ body {
 }
 
 .content-wrap {
+  width: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: 36px 32px 44px;
+  padding: 16px 22px 18px;
 }
 
 /* Hero Section */
 .hero-header {
-  margin-bottom: 28px;
+  margin-bottom: 14px;
 }
 
 .lib-header {
@@ -333,14 +346,14 @@ body {
 .hero-title-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .hero-title {
-  font-size: 34px;
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   line-height: 1.15;
   color: var(--text);
 }
@@ -381,16 +394,16 @@ body {
 }
 
 .hero-subtitle {
-  margin-top: 8px;
-  font-size: 15px;
+  margin-top: 5px;
+  font-size: 13.5px;
   color: var(--text-muted);
 }
 
 /* Main Two-Column Grid */
 .main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.96fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.96fr);
+  gap: 18px;
   align-items: stretch;
 }
 
@@ -398,14 +411,14 @@ body {
 .cards-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 11px;
 }
 
 .source-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px 20px;
+  border-radius: 14px;
+  padding: 13px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -433,9 +446,9 @@ body {
 
 .icon-tile {
   position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   background: var(--tile-bg);
   border: 1px solid var(--border);
   color: var(--text-muted);
@@ -669,13 +682,13 @@ body {
   position: relative;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 36px 28px 24px;
+  border-radius: 16px;
+  padding: 24px 24px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  min-height: 360px;
+  min-height: 310px;
 }
 
 .panel-glow {
@@ -719,20 +732,20 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
-  padding: 15px 34px;
+  gap: 10px;
+  padding: 13px 30px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: linear-gradient(180deg, #27e385 0%, #19bc6b 100%);
   color: #ffffff;
   font-family: inherit;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
   cursor: pointer;
   box-shadow:
-    0 0 0 6px rgba(34, 216, 124, 0.16),
-    0 12px 28px -6px rgba(34, 216, 124, 0.45);
+    0 0 0 5px rgba(34, 216, 124, 0.16),
+    0 10px 24px -6px rgba(34, 216, 124, 0.45);
   transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
@@ -764,9 +777,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 26px;
-  padding: 0 6px;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 0 4px;
 }
 
 .stat-col {
@@ -776,7 +789,7 @@ body {
 }
 
 .stat-val {
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -785,8 +798,8 @@ body {
 }
 
 .stat-lbl {
-  margin-top: 4px;
-  font-size: 12.5px;
+  margin-top: 3px;
+  font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -795,15 +808,15 @@ body {
 
 .stat-divider {
   width: 1px;
-  height: 36px;
+  height: 32px;
   background: var(--divider);
   flex-shrink: 0;
 }
 
 /* Sine Waveform Stage */
 .wave-stage {
-  margin: 18px -28px 10px;
-  height: 84px;
+  margin: 12px -24px 6px;
+  height: 66px;
 }
 
 .wave-stage svg {
@@ -1118,18 +1131,18 @@ body {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
-@media (max-width: 880px) {
+@media (max-width: 820px) {
   .topbar {
-    grid-template-columns: auto 1fr;
+    flex-wrap: wrap;
     height: auto;
-    padding: 14px 18px;
+    padding: 10px 14px;
   }
   .topbar-right {
-    grid-column: span 2;
-    justify-content: space-between;
+    width: 100%;
+    justify-content: flex-end;
   }
   .content-wrap {
-    padding: 24px 18px 36px;
+    padding: 14px 14px 20px;
   }
   .main-grid {
     grid-template-columns: 1fr;

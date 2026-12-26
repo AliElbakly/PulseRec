@@ -157,6 +157,7 @@ function populateSelects() {
     if ((cfg.encoder || "auto") === "auto") encSel.value = "auto";
   }
 
+  document.getElementById("setResolution").value = cfg.resolution || "native";
   document.getElementById("setFps").value = String(cfg.fps || 30);
   document.getElementById("setVideoFormat").value = cfg.videoFormat || "mp4";
   document.getElementById("setAudioFormat").value = cfg.audioFormat || "m4a";
@@ -568,6 +569,10 @@ async function patchSettings(patch) {
     populateSelects();
     renderAll();
     renderRecordings();
+    // Keep standalone app window tightly proportioned with zero unused bottom space
+    if (window.outerHeight - window.innerHeight < 90 && (window.outerHeight > 740 || window.outerWidth > 1240)) {
+      try { window.resizeTo(1120, 680); } catch {}
+    }
   } catch (err) {
     showToast(err.message);
   }
@@ -690,6 +695,10 @@ async function bootstrap() {
     populateSelects();
     renderAll();
     renderRecordings();
+    // Keep standalone app window tightly proportioned with zero unused bottom space
+    if (window.outerHeight - window.innerHeight < 90 && (window.outerHeight > 740 || window.outerWidth > 1240)) {
+      try { window.resizeTo(1120, 680); } catch {}
+    }
   } catch (err) {
     showToast(`Failed to connect: ${err.message}`);
   }
@@ -720,7 +729,16 @@ function bindEvents() {
     patchSettings({ theme: "dark" });
   });
 
-  // Folder & Quit actions
+  // Folder, Compact Bar (tucks main window into Windows system tray) & Quit actions
+  document.getElementById("btnOpenCompactBar").addEventListener("click", async () => {
+    try {
+      await api("/api/bar/open", { method: "POST" });
+      // Close main app window so PulseRec stays tucked inside the Windows tray while Floating Bar is active
+      setTimeout(() => window.close(), 150);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
   document.getElementById("btnTopChooseFolder").addEventListener("click", chooseFolder);
   document.getElementById("btnQuitApp").addEventListener("click", async () => {
     try {
@@ -921,6 +939,9 @@ function bindEvents() {
   document.getElementById("setEncoder").addEventListener("change", (e) => {
     patchSettings({ encoder: e.target.value });
   });
+  document.getElementById("setResolution").addEventListener("change", (e) => {
+    patchSettings({ resolution: e.target.value });
+  });
   document.getElementById("setFps").addEventListener("change", (e) => {
     patchSettings({ fps: Number(e.target.value) });
   });
@@ -1021,6 +1042,38 @@ function bindEvents() {
   }
 }
 
+const LOCKED_WIN_W = 1040;
+const LOCKED_WIN_H = 585;
+
+function ensureMainWindowSize() {
+  try {
+    const isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    if (isStandalone) {
+      window.resizeTo(LOCKED_WIN_W, LOCKED_WIN_H);
+    }
+  } catch {
+    // Ignore when opened as a normal browser tab.
+  }
+}
+
+// Lock zoom level (block Ctrl+wheel and Ctrl +/-/0) so the scale never drifts
+window.addEventListener("wheel", (e) => {
+  if (e.ctrlKey) e.preventDefault();
+}, { passive: false });
+
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && ["+", "-", "=", "_", "0"].includes(e.key)) {
+    e.preventDefault();
+  }
+});
+
+let resizeLockTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeLockTimer);
+  resizeLockTimer = setTimeout(ensureMainWindowSize, 120);
+});
+
+ensureMainWindowSize();
 bindEvents();
 bootstrap();
 requestAnimationFrame(animateWave);
